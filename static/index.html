@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ask Your PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<style>
+  :root{
+    --paper: #FAF7F0;
+    --ink: #21261F;
+    --ink-soft: #5B6259;
+    --border: #DCD5C4;
+    --accent: #2F5D53;      /* deep teal */
+    --accent-soft: #E7EFE9;
+    --highlight: #F6D77A;   /* highlighter amber */
+    --shadow: rgba(33,38,31,0.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height:100vh;
+  }
+  header{
+    padding: 28px 32px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1{
+    font-family:'Lora', serif;
+    font-weight:600;
+    font-size: 28px;
+    margin:0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  header h1 span{
+    background: linear-gradient(transparent 60%, var(--highlight) 60%);
+  }
+  header p{
+    margin:0;
+    color: var(--ink-soft);
+    font-size: 14px;
+  }
+  main{
+    display:grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    max-width: 1160px;
+    margin: 0 auto;
+  }
+  @media (max-width: 800px){
+    main{ grid-template-columns: 1fr; }
+  }
+  section.panel{
+    padding: 28px 32px;
+  }
+  .doc-panel{
+    border-right: 1px solid var(--border);
+  }
+  @media (max-width: 800px){
+    .doc-panel{ border-right:none; border-bottom:1px solid var(--border); }
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .dropzone{
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 28px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .dropzone p{
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .dropzone strong{
+    display:block;
+    font-family:'Lora', serif;
+    font-size: 16px;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  input[type=file]{ display:none; }
+
+  .doc-list{
+    margin-top: 22px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .doc-item{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor:pointer;
+    font-size: 13px;
+  }
+  .doc-item:hover{ background: var(--accent-soft); }
+  .doc-item.active{
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .doc-item .meta{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  .status{
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    min-height: 18px;
+  }
+  .status.error{ color: #B3452C; }
+
+  .chat-panel{
+    display:flex;
+    flex-direction:column;
+    min-height: 70vh;
+  }
+  .chat-log{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap: 16px;
+    padding-bottom: 20px;
+  }
+  .empty-state{
+    margin: auto;
+    text-align:center;
+    color: var(--ink-soft);
+    max-width: 320px;
+  }
+  .empty-state strong{
+    display:block;
+    font-family:'Lora', serif;
+    font-size: 18px;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .bubble{
+    max-width: 640px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+  .bubble.answer.md{ white-space: normal; }
+  .bubble.answer.md p{ margin: 0 0 .6em; }
+  .bubble.answer.md p:last-child{ margin-bottom: 0; }
+  .bubble.answer.md ul, .bubble.answer.md ol{ margin: 0 0 .6em 1.2em; padding: 0; }
+  .bubble.question{
+    align-self:flex-end;
+    background: var(--accent);
+    color: #fff;
+    border-bottom-right-radius: 2px;
+  }
+  .bubble.answer{
+    align-self:flex-start;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 2px;
+  }
+  .bubble.answer.loading{
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+  form.ask-form{
+    display:flex;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+  .ask-form textarea{
+    flex:1;
+    resize:none;
+    font-family:'Inter', sans-serif;
+    font-size: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background:#fff;
+    min-height: 46px;
+    max-height: 140px;
+  }
+  .ask-form textarea:focus{
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .ask-form button{
+    font-family:'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0 22px;
+    cursor:pointer;
+  }
+  .ask-form button:disabled{
+    opacity: 0.5;
+    cursor:not-allowed;
+  }
+  .ask-form button:focus-visible, .dropzone:focus-visible, .doc-item:focus-visible{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>Ask Your PDF</span></h1>
+  <p>Upload a document, then ask questions about what's in it.</p>
+</header>
+
+<main>
+  <section class="panel doc-panel">
+    <div class="eyebrow">01 — Document</div>
+    <div class="dropzone" id="dropzone" tabindex="0">
+      <strong>Drop a PDF here</strong>
+      <p>or click to browse — text or scanned pages both work</p>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf" />
+    <div class="status" id="uploadStatus"></div>
+
+    <div class="doc-list" id="docList"></div>
+  </section>
+
+  <section class="panel chat-panel">
+    <div class="eyebrow">02 — Ask</div>
+    <div class="chat-log" id="chatLog">
+      <div class="empty-state" id="emptyState">
+        <strong>No document loaded yet</strong>
+        Upload a PDF on the left, then ask anything about it here.
+      </div>
+    </div>
+    <form class="ask-form" id="askForm">
+      <textarea id="questionInput" placeholder="e.g. What are the key findings on page 3?" disabled></textarea>
+      <button type="submit" id="askBtn" disabled>Ask</button>
+    </form>
+  </section>
+</main>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const uploadStatus = document.getElementById('uploadStatus');
+const docList = document.getElementById('docList');
+const chatLog = document.getElementById('chatLog');
+const emptyState = document.getElementById('emptyState');
+const askForm = document.getElementById('askForm');
+const questionInput = document.getElementById('questionInput');
+const askBtn = document.getElementById('askBtn');
+
+let documents = {}; // doc_id -> {filename, page_count}
+let activeDocId = null;
+const chats = {}; // doc_id -> [{role: 'user'|'model', text}]
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', (e) => { if(e.key === 'Enter') fileInput.click(); });
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files.length) uploadFile(fileInput.files[0]);
+});
+
+async function uploadFile(file) {
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    setStatus('Please choose a PDF file.', true);
+    return;
+  }
+  setStatus(`Uploading "${file.name}"…`);
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+
+    documents[data.doc_id] = { filename: data.filename, page_count: data.page_count };
+    chats[data.doc_id] = [];
+    renderDocList();
+    selectDoc(data.doc_id);
+
+    const ocrNote = data.ocr_pages_used > 0 ? ` (${data.ocr_pages_used} page(s) read via OCR)` : '';
+    const truncNote = data.indexed ? ' Long document: relevant sections are searched for each question.' : data.truncated ? ' Note: this document is long, so only the first part is used to answer.' : '';
+    setStatus(`Loaded "${data.filename}" — ${data.page_count} page(s)${ocrNote}.${truncNote}`);
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+function setStatus(msg, isError = false) {
+  uploadStatus.textContent = msg;
+  uploadStatus.className = 'status' + (isError ? ' error' : '');
+}
+
+function renderDocList() {
+  docList.innerHTML = '';
+  Object.entries(documents).forEach(([id, doc]) => {
+    const item = document.createElement('div');
+    item.className = 'doc-item' + (id === activeDocId ? ' active' : '');
+    item.tabIndex = 0;
+    const nameEl = document.createElement('span');
+    nameEl.textContent = doc.filename;
+    const metaEl = document.createElement('span');
+    metaEl.className = 'meta';
+    metaEl.textContent = `${doc.page_count}p`;
+    item.append(nameEl, metaEl);
+    item.addEventListener('click', () => selectDoc(id));
+    docList.appendChild(item);
+  });
+}
+
+function selectDoc(id) {
+  activeDocId = id;
+  renderDocList();
+  // Show this document's own conversation
+  chatLog.querySelectorAll('.bubble').forEach(b => b.remove());
+  (chats[id] || []).forEach(t => {
+    if (t.role === 'user') addBubble('question', t.text);
+    else renderAnswer(addBubble('answer', ''), t.text);
+  });
+  questionInput.disabled = false;
+  askBtn.disabled = false;
+  questionInput.focus();
+}
+
+askForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = questionInput.value.trim();
+  if (!question || !activeDocId) return;
+
+  emptyState.remove();
+  const docId = activeDocId;
+  const history = chats[docId] || [];
+  addBubble('question', question);
+  questionInput.value = '';
+  askBtn.disabled = true;
+
+  const loadingBubble = addBubble('answer loading', 'Thinking…');
+
+  const formData = new FormData();
+  formData.append('doc_id', activeDocId);
+  formData.append('question', question);
+  formData.append('history', JSON.stringify(history));
+
+  try {
+    const res = await fetch('/api/ask', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Something went wrong');
+    renderAnswer(loadingBubble, data.answer);
+    loadingBubble.classList.remove('loading');
+    chats[docId].push({ role: 'user', text: question }, { role: 'model', text: data.answer });
+  } catch (err) {
+    loadingBubble.textContent = `⚠ ${err.message}`;
+    loadingBubble.classList.remove('loading');
+  } finally {
+    askBtn.disabled = false;
+  }
+});
+
+function renderAnswer(el, text) {
+  if (window.marked && window.DOMPurify) {
+    el.innerHTML = DOMPurify.sanitize(marked.parse(text));
+    el.classList.add('md');
+  } else {
+    el.textContent = text;
+  }
+}
+
+function addBubble(className, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + className;
+  div.textContent = text;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return div;
+}
+</script>
+
+</body>
+</html>
