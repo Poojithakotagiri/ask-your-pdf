@@ -112,7 +112,7 @@ def trace_link(path: str, site_url: str | None) -> str:
     return path
 
 
-def render(summary: dict, acc: dict, run: dict, artifacts: list[dict], history: list[dict], site_url: str | None) -> str:
+def render(summary: dict, acc: dict, run: dict, artifacts: list[dict], history: list[dict], site_url: str | None, has_pdf: bool = False) -> str:
     e = html.escape
     s = summary
 
@@ -166,6 +166,8 @@ def render(summary: dict, acc: dict, run: dict, artifacts: list[dict], history: 
                  f"model <code>{e(s.get('model', ''))}</code>", f"target {e(s.get('target', ''))}"]
     if s.get("run_url"):
         meta_bits.append(f"<a href='{e(s['run_url'])}'>CI run</a>")
+    if has_pdf:
+        meta_bits.append("<a href='report.pdf'>Download PDF</a>")
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -224,6 +226,24 @@ def markdown_summary(s: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def write_pdf(html_path: Path, pdf_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page()
+        page.goto(html_path.resolve().as_uri(), wait_until="networkidle")
+        for summary in page.locator("tr.fail details summary").all():
+            summary.click()
+        page.pdf(
+            path=str(pdf_path),
+            format="A4",
+            print_background=True,
+            margin={"top": "12mm", "bottom": "12mm", "left": "10mm", "right": "10mm"},
+        )
+        browser.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=str(QA_DIR / "results"))
@@ -231,6 +251,7 @@ def main():
     ap.add_argument("--out", default=str(QA_DIR / "site"))
     ap.add_argument("--history", help="previous history.json to extend")
     ap.add_argument("--site-url", help="public URL of the site, enables online trace viewer links")
+    ap.add_argument("--pdf", action="store_true", help="also render report.pdf via Playwright")
     args = ap.parse_args()
 
     results, out = Path(args.results), Path(args.out)
@@ -243,12 +264,16 @@ def main():
     history = [h for h in history if isinstance(h, dict)][-49:] + [summary]
 
     artifacts = copy_artifacts(Path(args.test_results), out)
-    (out / "index.html").write_text(render(summary, acc, run, artifacts, history, args.site_url), encoding="utf-8")
+    html_path = out / "index.html"
+    html_path.write_text(render(summary, acc, run, artifacts, history, args.site_url, has_pdf=args.pdf), encoding="utf-8")
     (out / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
     (out / "summary.md").write_text(markdown_summary(summary), encoding="utf-8")
     shutil.copy2(results / "accuracy.json", out / "accuracy.json") if (results / "accuracy.json").exists() else None
+    if args.pdf:
+        write_pdf(html_path, out / "report.pdf")
+        print(f"PDF written to {out / 'report.pdf'}")
     print(markdown_summary(summary))
-    print(f"Report written to {out / 'index.html'}")
+    print(f"Report written to {html_path}")
 
 
 if __name__ == "__main__":

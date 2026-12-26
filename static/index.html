@@ -290,7 +290,11 @@ dropzone.addEventListener('drop', (e) => {
   if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
 });
 fileInput.addEventListener('change', () => {
-  if (fileInput.files.length) uploadFile(fileInput.files[0]);
+  if (fileInput.files.length) {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    uploadFile(file);
+  }
 });
 
 async function uploadFile(file) {

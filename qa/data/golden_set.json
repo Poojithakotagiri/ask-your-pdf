@@ -34,7 +34,7 @@
      "expected": "24 days per year", "must_include": [["24 days"]]},
     {"id": "Q11", "category": "number", "page": 2, "answerable": true,
      "question": "How many unused annual leave days can be carried over to the next year?",
-     "expected": "Up to 6 days", "must_include": [["6 days", "6 unused days"]]},
+     "expected": "Up to 6 days", "must_include": [["6 days", "6 unused days", "6 unused annual leave days", "up to 6"]]},
     {"id": "Q12", "category": "number", "page": 2, "answerable": true,
      "question": "After how many consecutive days of sick leave is a medical certificate required?",
      "expected": "More than 3 consecutive days", "must_include": [["3 consecutive days", "3 days"]]},

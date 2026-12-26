@@ -60,7 +60,7 @@ jobs:
         if: always()
         working-directory: qa
         run: |
-          python report/build_report.py --out site --history previous-history.json --site-url "$SITE_URL"
+          python report/build_report.py --out site --history previous-history.json --site-url "$SITE_URL" --pdf
           cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep raw results as a build artifact
