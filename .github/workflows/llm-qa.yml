@@ -1,0 +1,96 @@
+name: LLM QA
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: llm-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install OCR tools used by the app
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr poppler-utils
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt -r qa/requirements.txt
+
+      - name: Install Chromium for Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Download previous history (for the trend chart)
+        run: curl -fsSL "$SITE_URL/history.json" -o qa/previous-history.json || echo "[]" > qa/previous-history.json
+
+      - name: Run QA suite
+        id: tests
+        continue-on-error: true
+        working-directory: qa
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          QA_ASK_DELAY: "4"          # stay inside free-tier requests-per-minute
+          # QA_JUDGE: gemini         # uncomment to add the advisory LLM judge
+        run: >
+          pytest
+          --browser chromium
+          --tracing retain-on-failure
+          --screenshot only-on-failure
+          --output test-results
+          --html site/pytest-report.html --self-contained-html
+
+      - name: Build report
+        if: always()
+        working-directory: qa
+        run: |
+          python report/build_report.py --out site --history previous-history.json --site-url "$SITE_URL"
+          cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep raw results as a build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-results
+          path: |
+            qa/results
+            qa/test-results
+            qa/site
+          retention-days: 14
+
+      - name: Prepare GitHub Pages
+        if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: qa/site
+
+      - name: Fail the job if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
+
+  deploy-report:
+    needs: test
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
