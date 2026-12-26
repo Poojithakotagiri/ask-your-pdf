@@ -1,5 +1,9 @@
 # Ask Your PDF
 
+[![LLM QA](https://github.com/Poojithakotagiri/ask-your-pdf/actions/workflows/llm-qa.yml/badge.svg)](https://github.com/Poojithakotagiri/ask-your-pdf/actions/workflows/llm-qa.yml)
+[![Live QA Report](https://img.shields.io/badge/QA_Report-Live_Dashboard-2F5D53)](https://poojithakotagiri.github.io/ask-your-pdf)
+[![QA Report PDF](https://img.shields.io/badge/QA_Report-PDF-B3452C)](https://poojithakotagiri.github.io/ask-your-pdf/report.pdf)
+
 Upload a PDF (text-based or scanned), then ask questions about it. Answers are grounded in the document and cite the page.
 
 **Stack:** FastAPI · pdfplumber + Tesseract OCR fallback · Google Gemini API · plain HTML/CSS/JS frontend
@@ -36,8 +40,15 @@ docker build -t ask-your-pdf .
 docker run -p 8000:8000 --env-file .env ask-your-pdf
 ```
 
+## Automated LLM QA
+An end-to-end Playwright + Pytest (Page Object Model) suite in [`qa/`](qa/README.md) runs on every push via GitHub Actions:
+- **10 browser E2E tests** covering uploads, bad inputs (empty, corrupt, blank, oversized, non-PDF), follow-up history, and per-document chats.
+- **25-question golden set** scored deterministically (normalised keyword groups + refusal detection, with an optional advisory LLM judge) against a synthetic handbook so answers must come from the PDF.
+- **Public report** published automatically to GitHub Pages with pass rate, response latency (avg/p50/p95), trend chart, failure traces/screenshots, and a downloadable PDF: **[Live Dashboard](https://poojithakotagiri.github.io/ask-your-pdf)** · **[PDF Report](https://poojithakotagiri.github.io/ask-your-pdf/report.pdf)**.
+
 ## Roadmap
 - [x] Markdown answers, follow-up questions, rate limiting
 - [x] RAG for large PDFs
+- [x] Automated Playwright + Pytest LLM QA & GitHub Pages report
 - [ ] Page citations with highlights, streaming answers
 - [ ] Persistent storage (vector DB), user accounts
