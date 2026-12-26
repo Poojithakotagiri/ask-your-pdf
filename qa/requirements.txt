@@ -1,0 +1,4 @@
+pytest>=8.0
+pytest-playwright>=0.5
+pytest-html>=4.1
+fpdf2>=2.7

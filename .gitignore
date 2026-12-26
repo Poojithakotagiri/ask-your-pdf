@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 .vscode/
 .DS_Store
+qa/results/
+qa/test-results/
+qa/site/
+qa/previous-history.json
+.pytest_cache/
