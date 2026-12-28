@@ -55,6 +55,8 @@ jobs:
           --screenshot only-on-failure
           --output test-results
           --html site/pytest-report.html --self-contained-html
+          --cov=.. --cov-config=.coveragerc
+          --cov-report=json:results/coverage.json --cov-report=term
 
       - name: Build report
         if: always()

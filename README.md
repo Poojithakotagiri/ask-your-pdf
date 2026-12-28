@@ -43,6 +43,7 @@ docker run -p 8000:8000 --env-file .env ask-your-pdf
 ## Automated LLM QA
 An end-to-end Playwright + Pytest (Page Object Model) suite in [`qa/`](qa/README.md) runs on every push via GitHub Actions:
 - **10 browser E2E tests** covering uploads, bad inputs (empty, corrupt, blank, oversized, non-PDF), follow-up history, and per-document chats.
+- **52 backend unit tests (100% code coverage)** for the FastAPI endpoints, rate limiter, PDF/OCR extraction, RAG chunking/retrieval, and prompt building, with the Gemini API, OCR and embeddings mocked.
 - **25-question golden set** scored deterministically (normalised keyword groups + refusal detection, with an optional advisory LLM judge) against a synthetic handbook so answers must come from the PDF.
 - **Public report** published automatically to GitHub Pages with pass rate, response latency (avg/p50/p95), trend chart, failure traces/screenshots, and a downloadable PDF: **[Live Dashboard](https://poojithakotagiri.github.io/ask-your-pdf)** · **[PDF Report](https://poojithakotagiri.github.io/ask-your-pdf/report.pdf)**.
 

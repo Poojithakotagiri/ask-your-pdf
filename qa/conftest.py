@@ -74,10 +74,12 @@ def base_url():
     port = _free_port()
     env = os.environ.copy()
     # The app's default limits (20 asks / 5 uploads per minute) would block a
-    # 25-question run, so the local test server raises them.
-    env.setdefault("ASKS_PER_MIN", "1000")
-    env.setdefault("UPLOADS_PER_MIN", "1000")
-    env.setdefault("MAX_UPLOAD_MB", str(MAX_UPLOAD_MB))
+    # 25-question run, so the local test server raises them. These are forced,
+    # not defaulted: importing main.py in the unit tests runs load_dotenv(),
+    # which copies the app's .env limits into this process's environment.
+    env["ASKS_PER_MIN"] = "1000"
+    env["UPLOADS_PER_MIN"] = "1000"
+    env["MAX_UPLOAD_MB"] = str(MAX_UPLOAD_MB)
     RESULTS_DIR.mkdir(exist_ok=True)
     log = (RESULTS_DIR / "server.log").open("w")
     proc = subprocess.Popen(

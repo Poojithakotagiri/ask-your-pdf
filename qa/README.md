@@ -13,7 +13,8 @@ qa/
 ├── tests/
 │   ├── test_ui.py           # 10 browser tests (6 without the LLM, 4 with it)
 │   ├── test_accuracy.py     # 25 golden questions, one test each
-│   └── test_scorer.py       # unit tests for the scorer itself
+│   ├── test_scorer.py       # unit tests for the scorer itself
+│   └── unit/                # unit tests for the app: main.py (API), llm.py, rag.py, pdf_utils.py
 ├── report/build_report.py   # results -> static dashboard (GitHub Pages)
 └── conftest.py              # starts the app, fixtures, writes results/*.json
 ```
@@ -29,6 +30,7 @@ cd qa
 pytest                                   # everything (LLM tests skip if there is no GEMINI_API_KEY)
 pytest -m "not llm"                      # fast checks, no API calls
 pytest -m accuracy                       # only the 25 golden questions
+pytest tests/unit --cov=.. --cov-config=.coveragerc --cov-report=term-missing   # app unit tests + coverage (no browser, no API key)
 pytest --headed --slowmo 300 -k test_02  # watch one test in a real window
 python report/build_report.py            # builds site/index.html
 ```

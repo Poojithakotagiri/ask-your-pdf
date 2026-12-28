@@ -1,0 +1,7 @@
+[run]
+# Measure the app code only (main.py, llm.py, rag.py, pdf_utils.py), not the test suite.
+source = ..
+omit =
+    */qa/*
+    */venv/*
+    */.venv/*

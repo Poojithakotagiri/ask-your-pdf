@@ -11,3 +11,4 @@ qa/site/
 qa/previous-history.json
 qa/public-report.pdf
 .pytest_cache/
+.coverage

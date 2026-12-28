@@ -42,10 +42,10 @@ def percentile(values: list[float], p: float) -> float | None:
     return s[k]
 
 
-def summarize(run: dict, acc: dict) -> dict:
+def summarize(run: dict, acc: dict, coverage: dict | None = None) -> dict:
     tests = run.get("tests", [])
     browser = [t for t in tests if "test_ui.py" in t["file"]]
-    unit = [t for t in tests if "test_scorer.py" in t["file"]]
+    unit = [t for t in tests if "test_scorer.py" in t["file"] or "unit" in t["file"].replace("\\", "/").split("/")]
     results = acc.get("results", [])
     latencies = [r["latency_s"] for r in results if not r["error"]]
     by_cat: dict[str, list[int]] = {}
@@ -66,6 +66,7 @@ def summarize(run: dict, acc: dict) -> dict:
         "by_category": by_cat,
         "browser": counts(browser),
         "unit": counts(unit),
+        "coverage_pct": round(coverage["totals"]["percent_covered"], 1) if coverage else None,
         "latency_avg_s": round(statistics.mean(latencies), 2) if latencies else None,
         "latency_p50_s": percentile(latencies, 50),
         "latency_p95_s": percentile(latencies, 95),
@@ -123,11 +124,15 @@ def render(summary: dict, acc: dict, run: dict, artifacts: list[dict], history: 
         return f"{v:.1f}s" if v is not None else "n/a"
 
     b = s["browser"]
+    u = s["unit"]
     cards = "".join([
         card("Answer accuracy", f"{s['accuracy_pct']}%" if s["accuracy_pct"] is not None else "n/a",
              f"{s['accuracy_passed']}/{s['accuracy_total']} golden questions"),
         card("Browser tests", pct(b["passed"], b["passed"] + b["failed"]),
              f"{b['passed']} passed, {b['failed']} failed, {b['skipped']} skipped"),
+        card("Unit tests", pct(u["passed"], u["passed"] + u["failed"]),
+             f"{u['passed']} passed, {u['failed']} failed"
+             + (f" · {s['coverage_pct']}% code coverage" if s.get("coverage_pct") is not None else "")),
         card("Response time", fmt_s(s["latency_avg_s"]), f"p50 {fmt_s(s['latency_p50_s'])} · p95 {fmt_s(s['latency_p95_s'])}"),
         card("Retries / errors", f"{s['retries']} / {s['errors']}", "transient retries / app errors"),
     ])
@@ -219,6 +224,8 @@ def markdown_summary(s: dict) -> str:
         f"| Answer accuracy | **{s['accuracy_pct']}%** ({s['accuracy_passed']}/{s['accuracy_total']}) |"
         if s["accuracy_pct"] is not None else "| Answer accuracy | skipped (no API key) |",
         f"| Browser tests | {b['passed']} passed, {b['failed']} failed, {b['skipped']} skipped |",
+        f"| Unit tests | {s['unit']['passed']} passed, {s['unit']['failed']} failed |",
+        f"| Code coverage | {s['coverage_pct']}% |" if s.get("coverage_pct") is not None else "| Code coverage | n/a |",
         f"| Avg / p95 response | {s['latency_avg_s']}s / {s['latency_p95_s']}s |"
         if s["latency_avg_s"] is not None else "| Avg / p95 response | n/a |",
         f"| Retries / errors | {s['retries']} / {s['errors']} |",
@@ -259,7 +266,7 @@ def main():
     run = load(results / "run.json", {"tests": []})
     acc = load(results / "accuracy.json", {"results": []})
 
-    summary = summarize(run, acc)
+    summary = summarize(run, acc, load(results / "coverage.json", None))
     history = load(Path(args.history), []) if args.history else load(out / "history.json", [])
     history = [h for h in history if isinstance(h, dict)][-49:] + [summary]
 
